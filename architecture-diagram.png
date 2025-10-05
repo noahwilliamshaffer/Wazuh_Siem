@@ -1,0 +1,7 @@
+# Architecture Diagram Placeholder
+# This file represents the architecture diagram for the Wazuh SIEM lab
+# In a real implementation, this would be a PNG image showing:
+# - Remote endpoints connecting via WireGuard VPN
+# - Wazuh Manager processing logs
+# - Splunk integration for advanced analytics
+# - Nessus vulnerability scanning integration

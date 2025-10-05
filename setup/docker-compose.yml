@@ -1,0 +1,145 @@
+# Docker Compose for Wazuh SIEM Lab
+# This is an optional containerized setup for the Wazuh SIEM lab
+# Note: This is a template - adjust according to your specific requirements
+
+version: '3.8'
+
+services:
+  # Wazuh Manager
+  wazuh-manager:
+    image: wazuh/wazuh-manager:4.3.10
+    hostname: wazuh-manager
+    restart: always
+    ports:
+      - "1514:1514"
+      - "1515:1515"
+      - "55000:55000"
+    environment:
+      - INDEXER_URL=https://wazuh-indexer:9200
+      - INDEXER_USERNAME=admin
+      - INDEXER_PASSWORD=admin
+      - FILEBEAT_SSL_VERIFICATION=true
+      - SSL_CERTIFICATE=wazuh-manager.pem
+      - SSL_KEY=wazuh-manager-key.pem
+      - SSL_CERTIFICATE_AUTHORITY=root-ca.pem
+    volumes:
+      - wazuh_api_configuration:/var/ossec/api/configuration
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+      - wazuh_queue:/var/ossec/queue
+      - wazuh_integrations:/var/ossec/integrations
+      - wazuh_active_response:/var/ossec/active-response/bin
+      - wazuh_agentless:/var/ossec/agentless
+      - wazuh_wodles:/var/ossec/wodles
+    networks:
+      - wazuh
+
+  # Wazuh Indexer
+  wazuh-indexer:
+    image: wazuh/wazuh-indexer:4.3.10
+    hostname: wazuh-indexer
+    restart: always
+    ports:
+      - "9200:9200"
+    environment:
+      - "OPENSEARCH_JAVA_OPTS=-Xms1024m -Xmx1024m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - wazuh-indexer-data:/var/lib/wazuh-indexer
+      - wazuh-indexer-logs:/var/log/wazuh-indexer
+    networks:
+      - wazuh
+
+  # Wazuh Dashboard
+  wazuh-dashboard:
+    image: wazuh/wazuh-dashboard:4.3.10
+    hostname: wazuh-dashboard
+    restart: always
+    ports:
+      - "5601:5601"
+    environment:
+      - INDEXER_USERNAME=admin
+      - INDEXER_PASSWORD=admin
+      - INDEXER_URL=https://wazuh-indexer:9200
+      - DASHBOARD_USERNAME=admin
+      - DASHBOARD_PASSWORD=admin
+      - API_USERNAME=wazuh-wui
+      - API_PASSWORD=wazuh-wui
+      - DASHBOARD_CERTIFICATE=dashboard.pem
+      - DASHBOARD_CERTIFICATE_KEY=dashboard-key.pem
+      - DASHBOARD_CERTIFICATE_AUTHORITY=root-ca.pem
+    volumes:
+      - wazuh-dashboard-data:/var/lib/wazuh-dashboard
+      - wazuh-dashboard-logs:/var/log/wazuh-dashboard
+    networks:
+      - wazuh
+
+  # Splunk (Optional)
+  splunk:
+    image: splunk/splunk:latest
+    hostname: splunk
+    restart: always
+    ports:
+      - "8000:8000"
+      - "8089:8089"
+    environment:
+      - SPLUNK_START_ARGS=--accept-license
+      - SPLUNK_PASSWORD=changeme
+    volumes:
+      - splunk-data:/opt/splunk/var
+    networks:
+      - wazuh
+
+  # Filebeat (for log forwarding to Splunk)
+  filebeat:
+    image: wazuh/wazuh-filebeat:4.3.10
+    hostname: wazuh-filebeat
+    restart: always
+    environment:
+      - INDEXER_USERNAME=admin
+      - INDEXER_PASSWORD=admin
+      - INDEXER_URL=https://wazuh-indexer:9200
+      - FILEBEAT_SSL_VERIFICATION=true
+      - FILEBEAT_SSL_CERTIFICATE=filebeat.pem
+      - FILEBEAT_SSL_KEY=filebeat-key.pem
+      - FILEBEAT_SSL_CERTIFICATE_AUTHORITY=root-ca.pem
+    volumes:
+      - wazuh-filebeat-data:/var/lib/wazuh-indexer
+      - wazuh-filebeat-logs:/var/log/wazuh-indexer
+    networks:
+      - wazuh
+
+volumes:
+  wazuh_api_configuration:
+  wazuh_etc:
+  wazuh_logs:
+  wazuh_queue:
+  wazuh_integrations:
+  wazuh_active_response:
+  wazuh_agentless:
+  wazuh_wodles:
+  wazuh-indexer-data:
+  wazuh-indexer-logs:
+  wazuh-dashboard-data:
+  wazuh-dashboard-logs:
+  wazuh-filebeat-data:
+  wazuh-filebeat-logs:
+  splunk-data:
+
+networks:
+  wazuh:
+    driver: bridge
+
+# Usage Instructions:
+# 1. Copy this file to your project directory
+# 2. Generate SSL certificates (see Wazuh documentation)
+# 3. Run: docker-compose up -d
+# 4. Access Wazuh Dashboard at https://localhost:5601
+# 5. Access Splunk at http://localhost:8000
+# 6. Default credentials: admin/admin (Wazuh), admin/changeme (Splunk)
